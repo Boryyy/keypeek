@@ -29,12 +29,12 @@ async function save(url) {
     });
 }
 
-// Always the name of a picture or video, whatever name the website asks for.
+// Always the name of a picture, whatever name the website asks for.
 function fileName(address) {
     const url = new URL(address);
     let last = url.pathname.split("/").pop();
     try { last = decodeURIComponent(last); } catch { /* keep it as it is */ }
-    const [, name, ending] = /^(.*?)(?:\.(jpe?g|png|gif|webp|avif|bmp|svg|mp4|webm))?$/is.exec(last);
+    const [, name, ending] = /^(.*?)(?:\.(jpe?g|png|gif|webp|avif|bmp|svg))?$/is.exec(last);
     const format = /^(jpe?g|png|gif|webp|avif)$/i.exec(url.searchParams.get("format") ?? "")?.[0];
     const clean = name.replace(/[^\p{L}\p{N}_-]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 80);
     return `${clean || "picture"}.${(ending || format || "jpg").toLowerCase()}`;

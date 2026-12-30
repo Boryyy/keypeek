@@ -77,14 +77,14 @@ test("pictures a page keeps in memory", () => {
     for (const bad of ["blob:null/1", "data:text/html,x", "javascript:x"]) assert.deepEqual(urls({ src: bad }), [], bad);
 });
 
-test("saved files always get the name of a picture or video", () => {
+test("saved files always get the name of a picture", () => {
     const chrome = { runtime: { onMessage: { addListener() {} } } };
     const fileName = new Function("chrome", read("background.js") + ";return fileName")(chrome);
     for (const [url, name] of [
         ["https://x.example/a/photo.JPG?w=1", "photo.jpg"], ["https://x.example/media/AbC?format=png&name=orig", "AbC.png"],
         ["https://x.example/setup.exe", "setup-exe.jpg"], ["https://x.example/a.exe?format=exe", "a-exe.jpg"], ["https://x.example/a.png.exe", "a-png-exe.jpg"],
         ["https://x.example/..%2F..%2Fevil.lnk", "evil-lnk.jpg"], ["https://x.example/..%5Cb.png", "b.png"], ["https://x.example/%E0%A4%A", "E0-A4-A.jpg"],
-        ["https://x.example/", "picture.jpg"], ["https://x.example/.png", "picture.png"], ["https://x.example/fot%C3%AB%0Ab.webp", "fotë-b.webp"], ["https://x.example/clip.mp4", "clip.mp4"],
+        ["https://x.example/", "picture.jpg"], ["https://x.example/.png", "picture.png"], ["https://x.example/fot%C3%AB%0Ab.webp", "fotë-b.webp"], ["https://x.example/clip.mp4", "clip-mp4.jpg"],
     ]) assert.equal(fileName(url), name, url);
     assert.ok(fileName("https://x.example/" + "a".repeat(5000)).length < 90);
 });

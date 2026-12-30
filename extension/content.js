@@ -455,7 +455,9 @@
 
     async function save(url) {
         let result = "saved";
-        if (url.startsWith("blob:")) {
+        if (current.media.localName === "video") {
+            result = "only pictures can be saved";
+        } else if (url.startsWith("blob:")) {
             // only this page can read it; the browser adds the right ending to the name
             const link = document.createElement("a");
             link.href = url;

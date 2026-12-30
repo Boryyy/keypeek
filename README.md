@@ -13,7 +13,7 @@ It does nothing until you hold the key, so it stays out of your way while you wo
 | Right-click while it is open | The picture opens full size in a new tab |
 | Press ← or → while it is open | The previous or next photo of the same post or gallery opens |
 | Turn the mouse wheel while it is open | It zooms in or out. Move the mouse to look around |
-| Press S while it is open | The picture is saved to your Downloads folder |
+| Press S while it is open | The picture is saved to your Downloads folder. Videos are not saved |
 | Press another key or click | It closes, so shortcuts such as Ctrl+C keep working |
 
 After you zoom or change photo, the picture stays open until you let go of the key, wherever the mouse is.
@@ -64,7 +64,7 @@ On real pages, pictures shown at 280 to 640 px opened at 1400 to 5574 px.
 - The larger picture is loaded from the website that hosts it, like any picture on a page. That website sees a normal picture request.
 - Settings are saved only in your browser.
 - No logs and no history. KeyPeek keeps no list of what you opened or saved. The browser itself keeps its normal download list.
-- A saved file always gets the name of a picture or video, whatever name the website asks for.
+- A saved file always gets the name of a picture, whatever name the website asks for.
 - No code is downloaded from the internet.
 
 The full text is in [PRIVACY.md](PRIVACY.md).
@@ -109,6 +109,7 @@ ads, unrelated features, or permissions that are not used.
 
 ## Versions
 
+- **1.5.1** S saves pictures only, not videos. Clearer privacy text.
 - **1.5.0** S saves the open picture.
 - **1.4.0** Arrow keys for albums, mouse wheel to zoom.
 - **1.3.1** Security check: videos stop downloading when you let go, the home network block is stricter, and very long addresses can no longer slow a page down.
