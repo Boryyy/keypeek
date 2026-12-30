@@ -101,6 +101,7 @@ const Finder = (() => {
     }
 
     function parse(address, base) {
+        if (address.length > 8000) return null; // no real picture address is this long
         try {
             const u = new URL(address, base);
             return u.protocol === "https:" || u.protocol === "http:" ? u : null;
@@ -180,9 +181,12 @@ const Finder = (() => {
     // The widest (or densest) entry of a srcset attribute.
     function widest(srcset) {
         let best = null, size = 0;
-        for (const m of (srcset || "").matchAll(/(\S*[^,\s])(?:\s+([\d.]+)[wx])?\s*(?:,|$)/g)) {
+        for (const m of (srcset || "").matchAll(/(\S+)(?:\s+([\d.]+)[wx](?=[\s,]|$))?/g)) {
+            let address = m[1];
+            while (address.startsWith(",")) address = address.slice(1);
+            while (address.endsWith(",")) address = address.slice(0, -1);
             const n = Number(m[2] || 1);
-            if (n > size) [best, size] = [m[1], n];
+            if (address && n > size) [best, size] = [address, n];
         }
         return best;
     }
@@ -194,8 +198,9 @@ const Finder = (() => {
     }
 
     // Links on a public page must not lead into the user's own network.
-    function isLocal(host) {
-        return !host.includes(".") || /^[\d.]+$/.test(host) || /\.(local|localhost|internal|lan|home|arpa)\.?$/.test(host);
+    function isLocal(name) {
+        const host = name.replace(/\.$/, ""); // "localhost." is localhost too
+        return !host.includes(".") || /^[\d.]+$/.test(host) || /\.(local|localhost|internal|lan|home|arpa)$/.test(host);
     }
 
     // found: { original, link, hints, src, srcsets, background }, all optional. Returns [{ url, video }], best first.

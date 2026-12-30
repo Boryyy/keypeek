@@ -85,7 +85,17 @@ test("srcset", () => {
     assert.equal(Finder.widest("a.jpg 100w, b.jpg 900w, c.jpg 300w"), "b.jpg");
     assert.equal(Finder.widest("a.jpg, b.jpg 2x"), "b.jpg");
     assert.equal(Finder.widest("https://x.example/w_1,h_2/a.jpg 1x, https://x.example/w_2,h_4/a.jpg 2x"), "https://x.example/w_2,h_4/a.jpg");
+    assert.equal(Finder.widest("a.jpg 1x,b.jpg 2x"), "b.jpg");
     assert.equal(Finder.widest(""), null);
+    assert.equal(Finder.widest(" , ,"), null);
+});
+
+test("addresses made to be slow do not freeze the page", () => {
+    const start = performance.now();
+    for (const text of ["a".repeat(2e5) + " b", ",".repeat(2e5) + " b", "a" + ",".repeat(2e5) + "b", "a" + " ".repeat(2e5) + "b"]) Finder.widest(text);
+    urls({ link: "https://upload.wikimedia.org/a" + "/thumb/a.jpg".repeat(2e4) + "//", src: "https://x.example/a" + "?url=/a".repeat(3e4) });
+    urls({ src: "https://x.example/a" + "?url=/a".repeat(1100) });
+    assert.ok(performance.now() - start < 1000);
 });
 
 test("only pictures and videos behind links, only http(s)", () => {
@@ -96,7 +106,7 @@ test("only pictures and videos behind links, only http(s)", () => {
 });
 
 test("links on a public page cannot reach the local network", () => {
-    for (const link of ["http://192.168.1.1/a.png", "http://localhost/a.png", "http://router/a.png", "http://nas.local/a.png", "http://[::1]/a.png", "http://2130706433/a.png", "https://www.bing.com/images/search?mediaurl=http://192.168.1.1/a.png"])
+    for (const link of ["http://192.168.1.1/a.png", "http://localhost/a.png", "http://router/a.png", "http://nas.local/a.png", "http://localhost./a.png", "http://router./a.png", "http://[::1]/a.png", "http://2130706433/a.png", "https://www.bing.com/images/search?mediaurl=http://192.168.1.1/a.png"])
         assert.deepEqual(urls({ link }), [], link);
     assert.deepEqual(urls({ link: "/a.png" }, "http://localhost/"), ["http://localhost/a.png"]);
 });

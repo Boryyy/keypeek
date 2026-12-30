@@ -30,7 +30,7 @@ Click the KeyPeek button in the toolbar to:
 4. Click **Load unpacked** and choose the `extension` folder.
 5. Refresh the tabs that were already open.
 
-To update, get the new files, click **Reload** on KeyPeek, and refresh your tabs. Needs version 120 or newer.
+To update, get the new files, click **Reload** on KeyPeek, and refresh your tabs. Needs version 121 or newer.
 
 ## Where it works
 
@@ -48,7 +48,7 @@ On real pages, pictures shown at 280 to 640 px opened at 1400 to 5574 px.
 - Some websites have no larger version, or lock their picture addresses. Then nothing larger opens.
 - Some of the site rules have not been confirmed on the live sites.
 - A `blob:` picture opens at the size the page loaded, which can be smaller than the original.
-- Links to MP4 and WebM videos are supported in the code but have not been tested on real sites.
+- Links to MP4 and WebM videos open, but this was tested only with a test file, not on real sites.
 - Websites change, so a rule can stop working.
 
 ## Privacy
@@ -100,6 +100,7 @@ ads, unrelated features, or permissions that are not used.
 
 ## Versions
 
+- **1.3.1** Security check: videos stop downloading when you let go, the home network block is stricter, and very long addresses can no longer slow a page down.
 - **1.3.0** Adds support for `blob:` pictures. A line runs around the picture while it loads.
 - **1.2.0** Finds larger pictures on unknown sites. Shows a quick version first. Adds more site rules.
 - **1.1.0** Right-click opens the picture in a new tab. Adds more site rules.

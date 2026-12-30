@@ -93,7 +93,8 @@
     // A right click while a picture is shown opens it in a new tab instead of the usual menu.
     listen("mousedown", event => {
         opening = null;
-        if (event.button === 2 && shownUrl) {
+        // (runtime.id is gone in tabs opened before KeyPeek was updated)
+        if (event.button === 2 && shownUrl && chrome.runtime?.id) {
             opening = shownUrl;
             event.preventDefault();
             event.stopImmediatePropagation();
@@ -133,8 +134,8 @@
     function untouchable(top) {
         for (const part of around(top)) {
             for (const image of part.getElementsByTagName("img")) {
-                const ignored = image.closest("[inert]") || getComputedStyle(image).pointerEvents === "none";
-                if (ignored && inside(image) && visible(image)) return image;
+                if (!inside(image) || !visible(image)) continue;
+                if (image.closest("[inert]") || getComputedStyle(image).pointerEvents === "none") return image;
             }
         }
         return null;
@@ -217,7 +218,9 @@
         let best = list.length; // position in the list of the picture on screen
         const attempt = async i => {
             const media = await load(list[i], () => mine !== run || i > best);
-            if (media && mine === run && i < best && show(media, list[i], found.shown)) best = i;
+            if (!media) return;
+            if (mine === run && i < best && show(media, list[i], found.shown)) best = i;
+            else release(media);
             if (best < list.length && mine === run) ring?.host.remove();
         };
         for (let i = 0; i < list.length && mine === run && i < best; i++) {
@@ -273,12 +276,18 @@
         line.parentNode.animate({ opacity: [1, 1, 0] }, 900).finished.then(() => host.remove(), () => {});
     }
 
+    // Stops the download. A video goes on loading until it is told to start over with nothing.
+    function release(media) {
+        media.removeAttribute("src");
+        if (media.localName === "video") media.load();
+    }
+
     function load({ url, video }, dropped) {
         return new Promise(resolve => {
             const media = document.createElement(video ? "video" : "img");
             const finish = ok => {
                 clearInterval(watch);
-                if (!ok) media.removeAttribute("src"); // stops the download
+                if (!ok) release(media);
                 resolve(ok ? media : null);
             };
             const began = Date.now();
@@ -323,8 +332,7 @@
         ring?.host.remove();
         if (preview?.host.isConnected) {
             const { host, box } = preview;
-            const media = box.firstChild;
-            if (media?.localName === "video") media.removeAttribute("src");
+            if (box.firstChild) release(box.firstChild);
             box.replaceChildren();
             host.remove();
         }
