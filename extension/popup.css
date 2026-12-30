@@ -1,0 +1,9 @@
+:root { color-scheme: light dark; }
+body { width: 270px; margin: 0; padding: 14px 16px; font: 14px/1.4 system-ui, sans-serif; }
+h1 { font-size: 16px; margin: 0 0 4px; }
+p { margin: 0 0 10px; }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 7px 0; }
+.row span { overflow-wrap: anywhere; }
+select { font: inherit; }
+input { width: 18px; height: 18px; margin: 0; }
+.note { font-size: 12px; opacity: .75; margin: 10px 0 0; }

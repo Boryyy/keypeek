@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KeyPeek</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<h1>KeyPeek</h1>
+<p id="how"></p>
+<label class="row"><span id="siteLabel">On for this site</span><input id="site" type="checkbox" disabled></label>
+<label class="row"><span>Key to hold</span>
+    <select id="key"><option value="Control">Ctrl</option><option value="Alt">Alt</option><option value="Shift">Shift</option></select>
+</label>
+<label class="row"><span>Hold for</span>
+    <select id="delay"><option value="0">No wait</option><option value="200">0.2 seconds</option><option value="500">0.5 seconds</option><option value="1000">1 second</option></select>
+</label>
+<p class="note">KeyPeek collects nothing. While you hold the key, the larger picture is loaded from the website that hosts it, as if you had opened it yourself. These settings stay in this browser.</p>
+<script src="settings.js"></script>
+<script src="popup.js"></script>
+</body>
+</html>

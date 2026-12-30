@@ -1,0 +1,106 @@
+# KeyPeek
+
+A small browser extension for Edge and Chrome. Hold **Ctrl** over a picture to see it larger. Let go and it closes.
+
+It does nothing until you hold the key, so it stays out of your way while you work.
+
+## How to use it
+
+| Do this | What happens |
+|---|---|
+| Hold Ctrl over a picture, or a link to a picture | The larger picture opens on top of the page |
+| Let go of Ctrl | It closes |
+| Right-click while it is open | The picture opens full size in a new tab |
+| Press another key, click or scroll | It closes, so shortcuts such as Ctrl+C keep working |
+
+While the larger picture is loading, a line runs around the small one. If the line turns orange and
+fades away, nothing larger was found.
+
+Click the KeyPeek button in the toolbar to:
+
+- choose the key: Ctrl, Alt or Shift
+- choose how long to hold it: no wait, 0.2, 0.5 or 1 second
+- switch it off for the site you are on
+
+## Install
+
+1. Download this repository (**Code > Download ZIP**) and unzip it, or clone it.
+2. Open `edge://extensions` or `chrome://extensions`.
+3. Turn on **Developer mode**.
+4. Click **Load unpacked** and choose the `extension` folder.
+5. Refresh the tabs that were already open.
+
+To update, get the new files, click **Reload** on KeyPeek, and refresh your tabs. Needs version 120 or newer.
+
+## Where it works
+
+**Sites with their own rule.** Many popular social, photo, video, search and shopping sites.
+
+**All other sites.** KeyPeek tries the usual ways in which websites ask for a small picture, such as
+`?width=300` or `photo-300x200.jpg`, and asks for the large one instead. This covers many online shops and blogs.
+
+**Pictures a page keeps in memory** (`blob:` addresses). KeyPeek shows them at their full loaded size.
+
+On real pages, pictures shown at 280 to 640 px opened at 1400 to 5574 px.
+
+## Known limits
+
+- Some websites have no larger version, or lock their picture addresses. Then nothing larger opens.
+- Some of the site rules have not been confirmed on the live sites.
+- A `blob:` picture opens at the size the page loaded, which can be smaller than the original.
+- Links to MP4 and WebM videos are supported in the code but have not been tested on real sites.
+- Websites change, so a rule can stop working.
+
+## Privacy
+
+- No tracking, ads, account or server. Nothing is sent to the developer.
+- The larger picture is loaded from the website that hosts it, like any picture on a page. That website sees a normal picture request.
+- Settings are saved only in your browser.
+- No code is downloaded from the internet.
+
+The full text is in [PRIVACY.md](PRIVACY.md).
+
+**Permissions.** `storage` saves your settings. KeyPeek also runs on all websites, because pictures can be anywhere, but it acts only while you hold the key.
+
+## How it works
+
+1. You hold the key, and KeyPeek finds the picture under the pointer.
+2. It works out a list of addresses for larger versions, best first.
+3. It loads the first one. If that is slow, it also loads a smaller one to show in the meantime.
+4. It shows a picture only if it is larger than the one already on the page.
+
+| File | What it does |
+|---|---|
+| `extension/manifest.json` | Name, version and permissions |
+| `extension/content.js` | Watches the key, finds the picture and shows it |
+| `extension/finder.js` | Works out the address of the larger picture |
+| `extension/background.js` | Opens the picture in a new tab |
+| `extension/settings.js` | Default settings |
+| `extension/popup.*` | The toolbar window |
+| `test/finder.test.mjs` | Automatic tests |
+| `STORE.md` | Texts for the Chrome Web Store form |
+
+## For developers
+
+Plain JavaScript, with no libraries and no build step.
+
+```sh
+# run the tests (needs Node.js)
+node --test test/finder.test.mjs
+
+# make the file for the Chrome Web Store (Windows)
+mkdir build
+tar -a -cf build/keypeek.zip -C extension manifest.json background.js settings.js finder.js content.js popup.html popup.css popup.js icons
+```
+
+To add a site, add a line to `SITES` in `extension/finder.js` and a test for it.
+
+To stay within the Chrome Web Store rules, do not add code loaded from the internet, `eval`, tracking,
+ads, unrelated features, or permissions that are not used.
+
+## Versions
+
+- **1.3.0** Adds support for `blob:` pictures. A line runs around the picture while it loads.
+- **1.2.0** Finds larger pictures on unknown sites. Shows a quick version first. Adds more site rules.
+- **1.1.0** Right-click opens the picture in a new tab. Adds more site rules.
+- **1.0.0** First version.
