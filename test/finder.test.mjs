@@ -78,7 +78,7 @@ test("pictures a page keeps in memory", () => {
 });
 
 test("addresses kept in page attributes", () => {
-    for (const [n, v, ok] of [["data-zoom-image", "/a/big.jpg?v=1", true], ["data-large_image", "https://x.example/a.png", true], ["data-full", "1", false], ["data-zoom", "/logout", false], ["title", "/a.jpg", false], ["data-original", "javascript:a.jpg", false]]) assert.equal(Finder.hint(n, v), ok, n + v);
+    for (const [n, v, ok] of [["data-zoom-image", "/a/big.jpg?v=1", true], ["data-large_image", "https://x.example/a.png", true], ["data-lazy-src", "/a.jpg", true], ["data-src", "/a.jpg", true], ["data-srcfoo", "/a.jpg", false], ["data-full", "1", false], ["data-zoom", "/logout", false], ["title", "/a.jpg", false], ["data-original", "javascript:a.jpg", false]]) assert.equal(Finder.hint(n, v), ok, n + v);
 });
 
 test("srcset", () => {

@@ -12,7 +12,7 @@ async function currentSite() {
 }
 
 function describe(key) {
-    $("how").textContent = `Hold ${key === "Control" ? "Ctrl" : key} over a picture to see it larger. Let go to close it, or right-click to open it in a new tab.`;
+    $("how").textContent = `Hold ${key === "Control" ? "Ctrl" : key} over a picture to see it larger. Let go to close it, or right-click to open it in a new tab. While it is open, turn the mouse wheel to zoom and press ← or → for the next photo.`;
 }
 
 (async () => {

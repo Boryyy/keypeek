@@ -193,7 +193,7 @@ const Finder = (() => {
 
     // Attributes in which shops and galleries keep the address of the large picture.
     function hint(name, value) {
-        return /^data-.*(zoom|large|full|orig|hi-?res|big|master|pswp-src)/.test(name) && /^(https?:\/\/|\/)\S+$/.test(value) &&
+        return /^data-(src$|.*(zoom|large|full|orig|hi-?res|big|master|pswp-src|lazy-src))/.test(name) && /^(https?:\/\/|\/)\S+$/.test(value) &&
             IMAGE.test(parse(value, "https://x.invalid/")?.pathname ?? "");
     }
 

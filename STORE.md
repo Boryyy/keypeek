@@ -3,7 +3,8 @@
 **Description**
 
 Hold Ctrl over a picture to see it larger. Let go and it closes. Right-click while it is open
-to see it full size in a new tab.
+to see it full size in a new tab. Turn the mouse wheel to zoom, and press the arrow keys to see the
+other photos of the same post or gallery.
 
 KeyPeek stays out of your way: moving the mouse over pictures does nothing until you hold the key.
 Shortcuts such as Ctrl+C keep working.

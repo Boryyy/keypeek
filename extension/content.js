@@ -16,6 +16,10 @@
     let run = 0; // number of the current preview, so that late loads are dropped
     let preview = null, ring = null; // see layer()
     let shownUrl = null; // address of the picture on screen
+    let current = null; // that picture: { media, width, height, most }, with its size before zooming
+    let zoom = 1;
+    let pinned = false; // after zooming or changing photo, it stays until the key is released
+    let album = [], at = 0; // photos of the same post or gallery, and which one is open
     let opening = null; // address to open when the right button is released
 
     const isTop = window === window.top;
@@ -71,10 +75,14 @@
     listen("keydown", event => {
         if (event.key === settings.key) {
             if (state === "idle" && !event.repeat && onlyOurKey(event)) start();
+        } else if (shownUrl && album.length > 1 && /^Arrow(Left|Right)$/.test(event.key)) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            step(event.key === "ArrowRight" ? 1 : -1);
         } else if (state === "holding") {
             stop("cancelled"); // a shortcut such as Ctrl+C
         }
-    });
+    }, false);
     listen("keyup", event => {
         if (event.key === settings.key) stop("idle");
     });
@@ -85,6 +93,8 @@
             if (state !== "idle") stop("idle");
         } else if (state === "idle" && !event.buttons && onlyOurKey(event)) {
             start();
+        } else if (pinned) {
+            place();
         } else if (state === "holding" && !(target && inside(target))) {
             hide();
             start();
@@ -111,9 +121,10 @@
         stop("cancelled");
         chrome.runtime.sendMessage({ open: url }).catch(() => {});
     }, false);
-    listen("wheel", () => state === "holding" && stop("cancelled"));
+    listen("wheel", () => state === "holding" && !shownUrl && stop("cancelled"));
     listen("blur", event => event.target === window && stop("idle"));
     document.addEventListener("mouseleave", () => {
+        if (pinned && isTop) return; // looking around a zoomed picture, up to the edge of the window
         [x, y] = [-1, -1];
         stop("idle");
     });
@@ -171,19 +182,7 @@
         const link = near.map(e => e.closest("a[href]")).find(Boolean);
         const images = near.filter(e => e.localName === "img");
         const image = images.find(visible) || untouchable(top) || images[0];
-        if (image) {
-            const sources = image.parentElement?.localName === "picture" ? image.parentElement.querySelectorAll("source[srcset]") : [];
-            return {
-                original,
-                element: image,
-                shown: image.getBoundingClientRect(),
-                link: link?.href,
-                hints: [image, image.parentElement, link].filter(Boolean)
-                    .flatMap(e => Array.from(e.attributes)).filter(a => Finder.hint(a.name, a.value)).map(a => a.value).slice(0, 4),
-                src: image.currentSrc || image.src,
-                srcsets: [image.srcset, ...Array.from(sources, s => s.srcset)],
-            };
-        }
+        if (image) return { ...describe(image, link), original };
         for (const element of near.slice(0, 4)) {
             const shown = element.getBoundingClientRect();
             if (shown.width * shown.height > innerWidth * innerHeight / 2) continue; // page decoration
@@ -191,6 +190,68 @@
             if (m) return { element, shown, link: link?.href, background: m[1] };
         }
         return link ? { element: link, link: link.href } : null;
+    }
+
+    function describe(image, link) {
+        const sources = image.parentElement?.localName === "picture" ? image.parentElement.querySelectorAll("source[srcset]") : [];
+        return {
+            element: image,
+            shown: image.getBoundingClientRect(),
+            link: link?.href,
+            hints: [image, image.parentElement, link].filter(Boolean)
+                .flatMap(e => Array.from(e.attributes)).filter(a => Finder.hint(a.name, a.value)).map(a => a.value).slice(0, 4),
+            src: image.currentSrc || image.src,
+            srcsets: [image.srcset, ...Array.from(sources, s => s.srcset)],
+        };
+    }
+
+    // The photos that belong together with this one: those of about the same size in the same post,
+    // or else in the closest part of the page that has more than one.
+    function findAlbum(found) {
+        const image = found.element;
+        if (image.localName !== "img") return [found];
+        const size = found.shown.width * found.shown.height;
+        const similar = other => {
+            if (other === image) return true;
+            const r = other.getBoundingClientRect(), ratio = r.width * r.height / size;
+            return r.width >= 60 && r.height >= 60 && ratio > 1 / 5 && ratio < 5;
+        };
+        const photosIn = part => {
+            const seen = new Set([candidates(found)[0]?.url]), list = [];
+            for (const other of Array.from(part.querySelectorAll("img")).filter(similar).slice(0, 100)) {
+                const photo = other === image ? found : describe(other, other.closest("a[href]"));
+                const best = candidates(photo)[0]?.url;
+                if (other !== image && (!best || seen.has(best))) continue; // the same photo twice
+                seen.add(best);
+                list.push(photo);
+            }
+            return list;
+        };
+
+        let list = [found];
+        const post = image.closest("article, [role=article]");
+        if (post) {
+            list = photosIn(post);
+        } else {
+            let part = image;
+            for (let i = 0; i < 15; i++) {
+                part = part.parentElement || part.getRootNode().host;
+                if (!part || part === document.body || part === document.documentElement) break;
+                // once there are some, only a slightly larger part can still be the same gallery
+                if (list.length > 1 && part.getBoundingClientRect().height > innerHeight) break;
+                const more = photosIn(part);
+                if (more.length > list.length) list = more;
+            }
+        }
+        // in reading order: rows from top to bottom, each from left to right
+        return list.sort(({ shown: a }, { shown: b }) => {
+            const overlap = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+            return overlap > Math.min(a.height, b.height) / 2 ? a.left - b.left : a.top - b.top;
+        });
+    }
+
+    function candidates(found) {
+        return Finder.candidates(found, location.href.startsWith("http") ? location.href : document.baseURI);
     }
 
     // Google Images shows small copies; the address of the original is in the page's own data.
@@ -208,18 +269,37 @@
     async function peek() {
         const found = find();
         if (!found) return;
-        const list = Finder.candidates(found, location.href.startsWith("http") ? location.href : document.baseURI);
-        if (!list.length) return;
+        album = [found];
+        at = 0;
+        await open(found);
+    }
 
-        target = found.element;
+    // Shows the next (1) or previous (-1) photo of the album.
+    async function step(by) {
+        at = (at + by + album.length) % album.length;
+        const photo = album[at];
+        pin();
+        ring?.host.remove();
+        note("…");
+        photo.original ??= googleOriginal(photo.element);
+        // whatever its size on the page, so without "shown"
+        if (await open({ ...photo, shown: null }, true) === false) note("could not be opened");
+    }
+
+    // Resolves to false if there was nothing to show.
+    async function open(found, stepping = false) {
+        const list = candidates(found);
         const mine = ++run;
-        const line = drawRing(found.shown || target.getBoundingClientRect());
+        if (!list.length) return false;
+
+        if (!stepping) target = found.element;
+        const line = stepping ? null : drawRing(found.shown || target.getBoundingClientRect());
         const attempts = [];
         let best = list.length; // position in the list of the picture on screen
         const attempt = async i => {
             const media = await load(list[i], () => mine !== run || i > best);
             if (!media) return;
-            if (mine === run && i < best && show(media, list[i], found.shown)) best = i;
+            if (mine === run && i < best && show(media, list[i], found.shown, best < list.length)) best = i;
             else release(media);
             if (best < list.length && mine === run) ring?.host.remove();
         };
@@ -228,7 +308,9 @@
             await Promise.race([attempts[i], new Promise(resolve => setTimeout(resolve, PATIENCE))]);
         }
         await Promise.all(attempts);
-        if (mine === run && best === list.length) endRing(line);
+        if (mine !== run || best < list.length) return true;
+        if (line) endRing(line);
+        return false;
     }
 
     // An element of our own, drawn above everything else on the page.
@@ -304,7 +386,8 @@
     }
 
     // Returns false if this picture would be no larger than what is already on the page.
-    function show(media, { url, video }, shown) {
+    // better: it replaces a smaller version of the same picture.
+    function show(media, { url, video }, shown, better) {
         const width = video ? media.videoWidth : media.naturalWidth || 800; // some SVGs have no size
         const height = video ? media.videoHeight : media.naturalHeight || 600;
         if (!width || !height || Finder.isPlaceholder(url, width, height)) return false;
@@ -313,16 +396,69 @@
         // A tall picture in a wide box is narrower than the box.
         if (shown && width * fit < Math.min(shown.width, shown.height * width / height) * 1.1) return false;
 
-        preview ??= layer("inset:0!important;margin:auto!important;width:fit-content!important;height:fit-content!important");
-        const { host, box } = preview;
-        media.style.cssText = `display:block;width:${width * fit}px;height:${height * fit}px;border-radius:6px;` +
-            "background:#fff;box-shadow:0 0 0 1px #0004,0 8px 40px #000a";
-        box.replaceChildren(media);
-        document.documentElement.append(host);
-        host.showPopover();
+        if (!preview) {
+            preview = layer("inset:0!important;overflow:hidden!important");
+            preview.label = document.createElement("div");
+            preview.label.style.cssText = "position:fixed;bottom:16px;left:50%;transform:translateX(-50%);padding:4px 12px;" +
+                "border-radius:99px;background:#000c;color:#fff;font:14px/1.4 system-ui,sans-serif";
+        }
+        const { host, box, label } = preview;
+        media.style.cssText = "position:absolute;border-radius:6px;background:#fff;box-shadow:0 0 0 1px #0004,0 8px 40px #000a";
+        const old = current;
+        current = { media, width: width * fit, height: height * fit, most: Math.max(4, 2 / fit) };
+        zoom = better ? Math.max(1, old.width * zoom / current.width) : 1; // a better version keeps its size on screen
+        place();
+        if (old) release(old.media);
+        box.replaceChildren(media, label);
+        if (!host.isConnected) {
+            album = findAlbum(album[0]);
+            at = Math.max(0, album.findIndex(photo => photo.element === target));
+            document.documentElement.append(host);
+            host.showPopover();
+            window.addEventListener("wheel", onWheel, { capture: true, passive: false });
+        }
         shownUrl = url;
+        note(pinned ? "" : "← →");
         if (video) media.play().catch(() => {});
         return true;
+    }
+
+    // Size and position of the picture. A zoomed one follows the pointer: the pointer at the left
+    // edge of the window shows the left edge of the picture.
+    function place() {
+        if (!current) return;
+        const width = current.width * zoom, height = current.height * zoom;
+        const start = (size, room, pointer) => (room - size) / 2 +
+            Math.max(0, size + 24 - room) * (0.5 - Math.min(Math.max(pointer / room, 0), 1));
+        const { style } = current.media;
+        style.width = `${width}px`;
+        style.height = `${height}px`;
+        style.left = `${start(width, innerWidth, x)}px`;
+        style.top = `${start(height, innerHeight, y)}px`;
+    }
+
+    // Only listening while a picture is open, so that normal scrolling is never slowed down.
+    function onWheel(event) {
+        if (!event.isTrusted || !current) return;
+        event.preventDefault(); // Ctrl + wheel would zoom the whole page
+        event.stopImmediatePropagation();
+        const lines = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 33 : 1;
+        const turn = (event.deltaY || event.deltaX) * lines; // with Shift held it arrives as deltaX
+        zoom = Math.min(Math.max(zoom * Math.exp(-turn / 500), 1), current.most);
+        pin();
+        place();
+    }
+
+    // From now on the picture also catches the mouse, so that nothing below it reacts.
+    function pin() {
+        pinned = true;
+        preview.host.style.setProperty("pointer-events", "auto", "important");
+    }
+
+    // The line of text below an album: which photo this is.
+    function note(text) {
+        preview.label.hidden = album.length < 2;
+        preview.label.textContent = [`${at + 1} / ${album.length}`, text].filter(Boolean).join("  ");
     }
 
     function hide() {
@@ -330,11 +466,14 @@
         target = null;
         shownUrl = null;
         ring?.host.remove();
-        if (preview?.host.isConnected) {
-            const { host, box } = preview;
-            if (box.firstChild) release(box.firstChild);
-            box.replaceChildren();
-            host.remove();
+        pinned = false;
+        if (current) {
+            window.removeEventListener("wheel", onWheel, { capture: true });
+            release(current.media);
+            current = null;
+            preview.box.replaceChildren();
+            preview.host.style.setProperty("pointer-events", "none", "important");
+            preview.host.remove();
         }
     }
 })();

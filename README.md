@@ -11,7 +11,11 @@ It does nothing until you hold the key, so it stays out of your way while you wo
 | Hold Ctrl over a picture, or a link to a picture | The larger picture opens on top of the page |
 | Let go of Ctrl | It closes |
 | Right-click while it is open | The picture opens full size in a new tab |
-| Press another key, click or scroll | It closes, so shortcuts such as Ctrl+C keep working |
+| Press ← or → while it is open | The previous or next photo of the same post or gallery opens |
+| Turn the mouse wheel while it is open | It zooms in or out. Move the mouse to look around |
+| Press another key or click | It closes, so shortcuts such as Ctrl+C keep working |
+
+After you zoom or change photo, the picture stays open until you let go of the key, wherever the mouse is.
 
 While the larger picture is loading, a line runs around the small one. If the line turns orange and
 fades away, nothing larger was found.
@@ -48,6 +52,7 @@ On real pages, pictures shown at 280 to 640 px opened at 1400 to 5574 px.
 - Some websites have no larger version, or lock their picture addresses. Then nothing larger opens.
 - Some of the site rules have not been confirmed on the live sites.
 - A `blob:` picture opens at the size the page loaded, which can be smaller than the original.
+- An album has only the photos the page has already loaded. On pages without separate posts, → may go to the next picture nearby.
 - Links to MP4 and WebM videos open, but this was tested only with a test file, not on real sites.
 - Websites change, so a rule can stop working.
 
@@ -100,6 +105,7 @@ ads, unrelated features, or permissions that are not used.
 
 ## Versions
 
+- **1.4.0** Arrow keys for albums, mouse wheel to zoom.
 - **1.3.1** Security check: videos stop downloading when you let go, the home network block is stricter, and very long addresses can no longer slow a page down.
 - **1.3.0** Adds support for `blob:` pictures. A line runs around the picture while it loads.
 - **1.2.0** Finds larger pictures on unknown sites. Shows a quick version first. Adds more site rules.
