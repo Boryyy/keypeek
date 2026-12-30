@@ -4,7 +4,7 @@
 
 Hold Ctrl over a picture to see it larger. Let go and it closes. Right-click while it is open
 to see it full size in a new tab. Turn the mouse wheel to zoom, and press the arrow keys to see the
-other photos of the same post or gallery.
+other photos of the same post or gallery. Press S to save it.
 
 KeyPeek stays out of your way: moving the mouse over pictures does nothing until you hold the key.
 Shortcuts such as Ctrl+C keep working.
@@ -19,9 +19,13 @@ version; then nothing opens.
 
 **Category:** Tools
 
-**Single purpose:** Show a larger version of the picture under the pointer while a key is held.
+**Single purpose:** Show a larger version of the picture under the pointer while a key is held, and let the user
+keep that picture.
 
 **Why `storage`:** Saves the user's key, waiting time and list of switched-off sites in the browser.
+
+**Why `downloads`:** Saves the open picture to the user's Downloads folder when the user presses S. Nothing is
+saved without that key press.
 
 **Why it runs on all websites:** Pictures can be on any website, and the key must work on the page
 the user is looking at. The script acts only while the user holds the chosen key.

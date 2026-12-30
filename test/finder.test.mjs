@@ -77,6 +77,18 @@ test("pictures a page keeps in memory", () => {
     for (const bad of ["blob:null/1", "data:text/html,x", "javascript:x"]) assert.deepEqual(urls({ src: bad }), [], bad);
 });
 
+test("saved files always get the name of a picture or video", () => {
+    const chrome = { runtime: { onMessage: { addListener() {} } } };
+    const fileName = new Function("chrome", read("background.js") + ";return fileName")(chrome);
+    for (const [url, name] of [
+        ["https://x.example/a/photo.JPG?w=1", "photo.jpg"], ["https://x.example/media/AbC?format=png&name=orig", "AbC.png"],
+        ["https://x.example/setup.exe", "setup-exe.jpg"], ["https://x.example/a.exe?format=exe", "a-exe.jpg"], ["https://x.example/a.png.exe", "a-png-exe.jpg"],
+        ["https://x.example/..%2F..%2Fevil.lnk", "evil-lnk.jpg"], ["https://x.example/..%5Cb.png", "b.png"], ["https://x.example/%E0%A4%A", "E0-A4-A.jpg"],
+        ["https://x.example/", "picture.jpg"], ["https://x.example/.png", "picture.png"], ["https://x.example/fot%C3%AB%0Ab.webp", "fotë-b.webp"], ["https://x.example/clip.mp4", "clip.mp4"],
+    ]) assert.equal(fileName(url), name, url);
+    assert.ok(fileName("https://x.example/" + "a".repeat(5000)).length < 90);
+});
+
 test("addresses kept in page attributes", () => {
     for (const [n, v, ok] of [["data-zoom-image", "/a/big.jpg?v=1", true], ["data-large_image", "https://x.example/a.png", true], ["data-lazy-src", "/a.jpg", true], ["data-src", "/a.jpg", true], ["data-srcfoo", "/a.jpg", false], ["data-full", "1", false], ["data-zoom", "/logout", false], ["title", "/a.jpg", false], ["data-original", "javascript:a.jpg", false]]) assert.equal(Finder.hint(n, v), ok, n + v);
 });
@@ -111,10 +123,10 @@ test("links on a public page cannot reach the local network", () => {
     assert.deepEqual(urls({ link: "/a.png" }, "http://localhost/"), ["http://localhost/a.png"]);
 });
 
-test("store rules: one permission, no code from strings, no requests of its own", () => {
+test("store rules: two permissions, no code from strings, no requests of its own", () => {
     const manifest = JSON.parse(read("manifest.json"));
     assert.equal(manifest.manifest_version, 3);
-    assert.deepEqual(manifest.permissions, ["storage"]);
+    assert.deepEqual(manifest.permissions, ["storage", "downloads"]);
     for (const key of ["host_permissions", "optional_permissions", "optional_host_permissions", "content_security_policy", "externally_connectable", "web_accessible_resources", "update_url"])
         assert.equal(manifest[key], undefined, key);
     assert.deepEqual(manifest.background, { service_worker: "background.js" });

@@ -13,6 +13,7 @@ It does nothing until you hold the key, so it stays out of your way while you wo
 | Right-click while it is open | The picture opens full size in a new tab |
 | Press ← or → while it is open | The previous or next photo of the same post or gallery opens |
 | Turn the mouse wheel while it is open | It zooms in or out. Move the mouse to look around |
+| Press S while it is open | The picture is saved to your Downloads folder |
 | Press another key or click | It closes, so shortcuts such as Ctrl+C keep working |
 
 After you zoom or change photo, the picture stays open until you let go of the key, wherever the mouse is.
@@ -53,6 +54,7 @@ On real pages, pictures shown at 280 to 640 px opened at 1400 to 5574 px.
 - Some of the site rules have not been confirmed on the live sites.
 - A `blob:` picture opens at the size the page loaded, which can be smaller than the original.
 - An album has only the photos the page has already loaded. On pages without separate posts, → may go to the next picture nearby.
+- In a private window, S works only for `blob:` pictures. For others, right-click and save from the new tab.
 - Links to MP4 and WebM videos open, but this was tested only with a test file, not on real sites.
 - Websites change, so a rule can stop working.
 
@@ -61,11 +63,13 @@ On real pages, pictures shown at 280 to 640 px opened at 1400 to 5574 px.
 - No tracking, ads, account or server. Nothing is sent to the developer.
 - The larger picture is loaded from the website that hosts it, like any picture on a page. That website sees a normal picture request.
 - Settings are saved only in your browser.
+- No logs and no history. KeyPeek keeps no list of what you opened or saved. The browser itself keeps its normal download list.
+- A saved file always gets the name of a picture or video, whatever name the website asks for.
 - No code is downloaded from the internet.
 
 The full text is in [PRIVACY.md](PRIVACY.md).
 
-**Permissions.** `storage` saves your settings. KeyPeek also runs on all websites, because pictures can be anywhere, but it acts only while you hold the key.
+**Permissions.** `storage` saves your settings. `downloads` saves a picture when you press S. KeyPeek also runs on all websites, because pictures can be anywhere, but it acts only while you hold the key.
 
 ## How it works
 
@@ -79,7 +83,7 @@ The full text is in [PRIVACY.md](PRIVACY.md).
 | `extension/manifest.json` | Name, version and permissions |
 | `extension/content.js` | Watches the key, finds the picture and shows it |
 | `extension/finder.js` | Works out the address of the larger picture |
-| `extension/background.js` | Opens the picture in a new tab |
+| `extension/background.js` | Opens the picture in a new tab, or saves it |
 | `extension/settings.js` | Default settings |
 | `extension/popup.*` | The toolbar window |
 | `test/finder.test.mjs` | Automatic tests |
@@ -105,6 +109,7 @@ ads, unrelated features, or permissions that are not used.
 
 ## Versions
 
+- **1.5.0** S saves the open picture.
 - **1.4.0** Arrow keys for albums, mouse wheel to zoom.
 - **1.3.1** Security check: videos stop downloading when you let go, the home network block is stricter, and very long addresses can no longer slow a page down.
 - **1.3.0** Adds support for `blob:` pictures. A line runs around the picture while it loads.

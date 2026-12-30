@@ -79,6 +79,10 @@
             event.preventDefault();
             event.stopImmediatePropagation();
             step(event.key === "ArrowRight" ? 1 : -1);
+        } else if (shownUrl && event.key.toLowerCase() === "s") {
+            event.preventDefault(); // Ctrl+S would save the whole page
+            event.stopImmediatePropagation();
+            if (!event.repeat) save(shownUrl);
         } else if (state === "holding") {
             stop("cancelled"); // a shortcut such as Ctrl+C
         }
@@ -418,7 +422,7 @@
             window.addEventListener("wheel", onWheel, { capture: true, passive: false });
         }
         shownUrl = url;
-        note(pinned ? "" : "← →");
+        note(pinned || album.length < 2 ? "" : "← →");
         if (video) media.play().catch(() => {});
         return true;
     }
@@ -449,16 +453,36 @@
         place();
     }
 
+    async function save(url) {
+        let result = "saved";
+        if (url.startsWith("blob:")) {
+            // only this page can read it; the browser adds the right ending to the name
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = "picture";
+            link.click();
+        } else {
+            note("saving…");
+            try {
+                result = await chrome.runtime.sendMessage({ save: url });
+            } catch {
+                result = "refresh this page to save"; // KeyPeek was updated while it was open
+            }
+        }
+        if (shownUrl === url) note(result);
+    }
+
     // From now on the picture also catches the mouse, so that nothing below it reacts.
     function pin() {
         pinned = true;
         preview.host.style.setProperty("pointer-events", "auto", "important");
     }
 
-    // The line of text below an album: which photo this is.
+    // The line of text below the picture: which photo of an album this is, and what is going on.
     function note(text) {
-        preview.label.hidden = album.length < 2;
-        preview.label.textContent = [`${at + 1} / ${album.length}`, text].filter(Boolean).join("  ");
+        const parts = [album.length > 1 && `${at + 1} / ${album.length}`, text].filter(Boolean);
+        preview.label.hidden = !parts.length;
+        preview.label.textContent = parts.join("  ");
     }
 
     function hide() {
