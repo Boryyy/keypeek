@@ -135,3 +135,15 @@ test("store rules: two permissions, no code from strings, no requests of its own
         assert.doesNotMatch(read(name), /\beval\b|new Function|\bFunction\(|innerHTML|document\.write|\bimport\(|\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource|document\.cookie|(src|href)="https?:/, name);
     }
 });
+
+test("webp copies", () => {
+    const x = "https://x.example/";
+    for (const [small, large] of [
+        ["a-300x200.jpg.webp", ["a.jpg", "a.jpg.webp"]], ["a-300x200.webp", ["a.webp", "a.jpg", "a.png"]], ["a-300x200.png.avif", ["a.png", "a.png.avif"]],
+        ["a.jpg@300w_200h_1c.webp", ["a.jpg"]], ["a.jpg!300x200.webp", ["a.jpg"]], ["a.jpg?x-oss-process=image/resize,w_300/format,webp", ["a.jpg"]],
+        ["a.jpg?imageView2/2/w/300/format/webp", ["a.jpg"]], ["a.jpg_220x220.jpg_.webp", ["a.jpg"]], ["a.webp", []], ["a.jpg.webp", []], ["a@b/c.jpg", []],
+    ]) assert.deepEqual(Finder.guesses(x + small, x), large.map(a => x + a), small);
+    const photo = "https://pbs.twimg.com/media/Ab1?format=";
+    assert.deepEqual(Finder.larger(photo + "webp&name=small", x), ["jpg&name=orig", "png&name=orig", "webp&name=large"].map(a => photo + a));
+    assert.deepEqual(Finder.larger(photo + "jpg&name=small", x), ["jpg&name=orig", "jpg&name=large"].map(a => photo + a));
+});

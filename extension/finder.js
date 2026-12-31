@@ -25,8 +25,12 @@ const Finder = (() => {
         [/^youtu\.be$/, u => /^\/[\w-]{11}$/.test(u.pathname) && youtube(u.pathname.slice(1))],
         [/^pbs\.twimg\.com$/, u => {
             if (u.searchParams.has("name")) {
-                return ["orig", "large"].map(size => {
+                const format = u.searchParams.get("format");
+                // the original is kept only in the format it was uploaded in, which is never webp
+                const sizes = format === "webp" ? [["orig", "jpg"], ["orig", "png"], ["large", format]] : [["orig", format], ["large", format]];
+                return sizes.map(([size, type]) => {
                     u.searchParams.set("name", size);
+                    if (type) u.searchParams.set("format", type);
                     return u.href;
                 });
             }
@@ -121,7 +125,7 @@ const Finder = (() => {
 
     // For sites not listed above: the usual ways in which shops, blogs and picture services ask
     // for a small copy. A wrong guess does not load, and then the next address is tried.
-    const SIZE = /^(w|h|width|height|wid|hei|imwidth|imheight|max-?(w|h|width|height)|min-?(w|h|width|height)|size|sz|resize|thumb|thumbnail|sw|sh|scale|dpr)$/i;
+    const SIZE = /^(w|h|width|height|wid|hei|imwidth|imheight|max-?(w|h|width|height)|min-?(w|h|width|height)|size|sz|resize|thumb|thumbnail|sw|sh|scale|dpr|x-oss-process|imageView2.*|imageMogr2.*)$/i;
     const SHAPE = /^(fit|crop|rect|q|qlt|quality|mode|c|zoom|cropx|cropy|gravity)$/i;
     const TYPES = "(\\.(?:jpe?g|png|gif|webp|avif))";
     const SMALL_PATHS = [
@@ -131,6 +135,8 @@ const Finder = (() => {
         [/(\/(?:image|images)\/(?:(?:upload|private)\/)?)(?:(?:[a-z]{1,3}_[^/,]+)(?:,[a-z]{1,3}_[^/,]+)*\/)+/, "$1"],
         // Wix: /media/abc~mv2.jpg/v1/fill/w_300,h_200/photo.jpg
         [/(\/[^/]+\.\w+)\/v1\/(?:fill|fit|crop)\/.+$/, "$1"],
+        // Picture services: photo.jpg@300w_200h.webp, photo.jpg!300x200.webp
+        [new RegExp(TYPES + "[@!][^/]*$", "i"), "$1"],
         // AliExpress and others: photo.jpg_220x220.jpg_.webp
         [new RegExp(TYPES + "_\\d*x?\\d+.*$", "i"), "$1"],
         // Shopify, WordPress and others: photo_300x200_crop_center@2x.jpg, photo-300x200.jpg
@@ -158,8 +164,17 @@ const Finder = (() => {
         if (sized) names.filter(n => SIZE.test(n) || SHAPE.test(n)).forEach(n => plain.searchParams.delete(n));
         // Squarespace: ?format=300w
         if (/^\d+w$/.test(plain.searchParams.get("format") ?? "")) plain.searchParams.set("format", "2500w");
-        const rule = SMALL_PATHS.find(([from]) => from.test(plain.pathname));
-        if (rule) list.push(plain.origin + plain.pathname.replace(...rule) + plain.search);
+        // Many sites make webp copies of their pictures: photo-300x200.jpg.webp, or photo-300x200.webp
+        // next to photo.jpg. There may be a large webp copy, or only the large original.
+        const [, path, copy] = /^(.+\.(?:jpe?g|png|gif))(\.(?:webp|avif))$/i.exec(plain.pathname) || [null, plain.pathname, ""];
+        const rule = SMALL_PATHS.find(([from]) => from.test(path));
+        if (rule) {
+            const large = path.replace(...rule);
+            const paths = [large];
+            if (copy) paths.push(large + copy);
+            else if (/\.webp$/i.test(large)) paths.push(...[".jpg", ".png"].map(type => large.replace(/\.webp$/i, type)));
+            list.push(...paths.map(p => plain.origin + p + plain.search));
+        }
         if (plain.href !== u.href) list.push(plain.href);
         // Some services insist on a width.
         const width = names.find(n => /^(w|width|wid|imwidth|sw)$/i.test(n));

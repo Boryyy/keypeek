@@ -190,7 +190,8 @@
         for (const element of near.slice(0, 4)) {
             const shown = element.getBoundingClientRect();
             if (shown.width * shown.height > innerWidth * innerHeight / 2) continue; // page decoration
-            const m = /^url\("((?:blob:)?https?:[^"]+)"\)/.exec(getComputedStyle(element).backgroundImage);
+            // the picture can be one of several layers, or in an image-set() with a copy in another format
+            const m = /url\("((?:blob:)?https?:[^"]+)"\)/.exec(getComputedStyle(element).backgroundImage);
             if (m) return { element, shown, link: link?.href, background: m[1] };
         }
         return link ? { element: link, link: link.href } : null;

@@ -109,6 +109,7 @@ ads, unrelated features, or permissions that are not used.
 
 ## Versions
 
+- **1.5.2** Finds the larger version of more WebP pictures, and of pictures drawn as a page background.
 - **1.5.1** S saves pictures only, not videos. Clearer privacy text.
 - **1.5.0** S saves the open picture.
 - **1.4.0** Arrow keys for albums, mouse wheel to zoom.
