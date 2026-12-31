@@ -398,8 +398,9 @@
         if (!width || !height || Finder.isPlaceholder(url, width, height)) return false;
         const vector = /\.svg$/i.test(new URL(url).pathname);
         const fit = Math.min((innerWidth - 24) / width, (innerHeight - 24) / height, vector ? Infinity : 1);
-        // A tall picture in a wide box is narrower than the box.
-        if (shown && width * fit < Math.min(shown.width, shown.height * width / height) * 1.1) return false;
+        // A tall picture in a wide box is narrower than the box. What counts is the real size: a photo that
+        // already fills the window can have a much larger original, to see as a whole or to zoom into.
+        if (shown && width * Math.max(fit, 1) < Math.min(shown.width, shown.height * width / height) * 1.1) return false;
 
         if (!preview) {
             preview = layer("inset:0!important;overflow:hidden!important");

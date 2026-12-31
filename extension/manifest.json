@@ -2,7 +2,7 @@
     "manifest_version": 3,
     "name": "KeyPeek - Hold a Key to Enlarge Images",
     "short_name": "KeyPeek",
-    "version": "1.5.2",
+    "version": "1.5.3",
     "description": "Hold Ctrl over a picture or a link to a picture to see it larger. Does nothing until you hold the key. Collects no data.",
     "minimum_chrome_version": "121",
     "permissions": ["storage", "downloads"],
