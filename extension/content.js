@@ -120,8 +120,9 @@
     // A right click while a picture is shown opens it in a new tab instead of the usual menu.
     listen("mousedown", event => {
         opening = null;
-        // (runtime.id is gone in tabs opened before KeyPeek was updated)
-        if (event.button === 2 && shownUrl && chrome.runtime?.id) {
+        // (a copy of a playing video has no address to open, and
+        // runtime.id is gone in tabs opened before KeyPeek was updated)
+        if (event.button === 2 && shownUrl && !current.media.srcObject && chrome.runtime?.id) {
             opening = shownUrl;
             event.preventDefault();
             event.stopImmediatePropagation();
@@ -191,12 +192,16 @@
         return element.checkVisibility({ visibilityProperty: true, opacityProperty: true });
     }
 
-    // Many sites show a GIF as a short video without sound that plays over and over.
+    // Many sites show a GIF as a short video without sound, which plays over and over or is started by the page.
     function isPicture(element) {
         if (element.localName !== "video") return element.localName === "img";
-        const { width, height } = element.getBoundingClientRect();
-        return element.muted && !element.controls && !(element.duration > 60) && width * height <= innerWidth * innerHeight / 2 &&
-            (element.loop || element.autoplay && !element.currentSrc.startsWith("blob:"));
+        if (element.controls || element.duration > 60) return false;
+        if (element.getBoundingClientRect().width > innerWidth * 0.9) return false; // page decoration
+        const started = element.played.length > 0;
+        const noSound = started && element.webkitAudioDecodedByteCount === 0;
+        if (element.loop) return element.muted || noSound;
+        // normal videos are often in memory too, and those have sound
+        return noSound || element.muted && (started || element.autoplay) && !element.currentSrc.startsWith("blob:");
     }
 
     function find() {
@@ -339,7 +344,7 @@
         const attempts = [];
         let best = list.length; // position in the list of the picture on screen
         const attempt = async i => {
-            const media = await load(list[i], () => mine !== run || i > best);
+            const media = await load(list[i], () => mine !== run || i > best, list[i].url === found.clip && found.element);
             if (!media) return;
             if (mine === run && i < best && show(media, list[i], found.shown, best < list.length)) best = i;
             else release(media);
@@ -405,11 +410,15 @@
 
     // Stops the download. A video goes on loading until it is told to start over with nothing.
     function release(media) {
+        media.srcObject?.getTracks().forEach(track => track.stop());
+        media.srcObject = null;
         media.removeAttribute("src");
         if (media.localName === "video") media.load();
     }
 
-    function load({ url, video }, dropped) {
+    // playing: the video on the page with this address. Some can be loaded only once, and then
+    // the preview shows what that one is playing.
+    function load({ url, video }, dropped, playing) {
         return new Promise(resolve => {
             const media = document.createElement(video ? "video" : "img");
             let done = false;
@@ -426,7 +435,10 @@
                 else if (media.naturalWidth && Finder.isGif(url)) finish(true); // it can play while it loads
             }, 100);
             media.addEventListener(video ? "loadeddata" : "load", () => finish(!dropped()));
-            media.addEventListener("error", () => finish(false));
+            media.addEventListener("error", () => {
+                if (!playing || media.srcObject || done) return finish(false);
+                try { media.srcObject = playing.captureStream(); } catch { finish(false); } // protected
+            });
             if (video) {
                 media.muted = media.loop = media.autoplay = true;
             } else {

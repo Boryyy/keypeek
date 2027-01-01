@@ -114,6 +114,7 @@ ads, unrelated features, or permissions that are not used.
 
 ## Versions
 
+- **1.6.1** Opens more GIFs that are really videos, such as those started by the page.
 - **1.6.0** The picture stays open until you let go of the key, also if you move or scroll while it loads. Better GIF support.
 - **1.5.3** Opens photos that are already as large as the window on the page.
 - **1.5.2** Finds the larger version of more WebP pictures, and of pictures drawn as a page background.
