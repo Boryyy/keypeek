@@ -8,7 +8,8 @@ It does nothing until you hold the key, so it stays out of your way while you wo
 
 | Do this | What happens |
 |---|---|
-| Hold Ctrl over a picture, or a link to a picture | The larger picture opens on top of the page |
+| Hold Ctrl over a picture or GIF, or a link to one | The larger picture opens on top of the page |
+| Keep holding Ctrl | It stays open, even if you move the mouse or scroll |
 | Let go of Ctrl | It closes |
 | Right-click while it is open | The picture opens full size in a new tab |
 | Press ← or → while it is open | The previous or next photo of the same post or gallery opens |
@@ -16,7 +17,8 @@ It does nothing until you hold the key, so it stays out of your way while you wo
 | Press S while it is open | The picture is saved to your Downloads folder. Videos are not saved |
 | Press another key or click | It closes, so shortcuts such as Ctrl+C keep working |
 
-After you zoom or change photo, the picture stays open until you let go of the key, wherever the mouse is.
+Once the line appears around the small picture, you can move the mouse away. The larger one still opens, and stays until
+you let go of the key. To see another picture, let go and hold the key again.
 
 While the larger picture is loading, a line runs around the small one. If the line turns orange and
 fades away, nothing larger was found.
@@ -43,6 +45,9 @@ To update, get the new files, click **Reload** on KeyPeek, and refresh your tabs
 
 **All other sites.** KeyPeek tries the usual ways in which websites ask for a small picture, such as
 `?width=300` or `photo-300x200.jpg`, and asks for the large one instead. This covers many online shops and blogs.
+
+**GIFs.** They open up to twice their real size and play while they load. GIFs that a page shows as short silent
+videos work too, but S cannot save those.
 
 **Pictures a page keeps in memory** (`blob:` addresses). KeyPeek shows them at their full loaded size.
 
@@ -76,7 +81,7 @@ The full text is in [PRIVACY.md](PRIVACY.md).
 1. You hold the key, and KeyPeek finds the picture under the pointer.
 2. It works out a list of addresses for larger versions, best first.
 3. It loads the first one. If that is slow, it also loads a smaller one to show in the meantime.
-4. It shows a picture only if its real size is larger than the one already on the page.
+4. It shows a picture only if it is larger than the one already on the page. GIFs may be enlarged to twice their real size.
 
 | File | What it does |
 |---|---|
@@ -109,6 +114,7 @@ ads, unrelated features, or permissions that are not used.
 
 ## Versions
 
+- **1.6.0** The picture stays open until you let go of the key, also if you move or scroll while it loads. Better GIF support.
 - **1.5.3** Opens photos that are already as large as the window on the page.
 - **1.5.2** Finds the larger version of more WebP pictures, and of pictures drawn as a page background.
 - **1.5.1** S saves pictures only, not videos. Clearer privacy text.

@@ -2,14 +2,14 @@
 
 **Description**
 
-Hold Ctrl over a picture to see it larger. Let go and it closes. Right-click while it is open
+Hold Ctrl over a picture or GIF to see it larger. It stays open until you let go. Right-click while it is open
 to see it full size in a new tab. Turn the mouse wheel to zoom, and press the arrow keys to see the
 other photos of the same post or gallery. Press S to save the picture.
 
 KeyPeek stays out of your way: moving the mouse over pictures does nothing until you hold the key.
 Shortcuts such as Ctrl+C keep working.
 
-- Works on pictures, links to pictures, and links to MP4 or WebM videos
+- Works on pictures, GIFs, links to pictures, and links to MP4 or WebM videos
 - Choose Ctrl, Alt or Shift, and how long to hold it
 - Switch it off for any site from the toolbar button
 - No account, no ads, no tracking

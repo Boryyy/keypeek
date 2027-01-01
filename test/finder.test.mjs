@@ -12,7 +12,7 @@ test("larger versions on known sites", () => {
     for (const [small, large] of [
         ["https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Cat.jpg/250px-Cat.jpg", "https://upload.wikimedia.org/wikipedia/commons/a/ab/Cat.jpg"],
         ["https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Cat.jpg/250px-Cat.jpg", "https://upload.wikimedia.org/wikipedia/commons/a/ab/Cat.jpg"],
-        ["https://i.imgur.com/AbCdEfG_d.webp?maxwidth=520", "https://i.imgur.com/AbCdEfG.webp"],
+        ["https://i.imgur.com/AbCdEfG_d.webp?maxwidth=520", "https://i.imgur.com/AbCdEfG.jpg"],
         ["https://www.bing.com/images/search?view=detailV2&mediaurl=https%3A%2F%2Fx.example%2Fcat.jpg", "https://x.example/cat.jpg"],
         ["https://th.bing.com/th/id/OIP.abc?w=200&h=150&c=7", "https://th.bing.com/th/id/OIP.abc"],
         ["https://i.ytimg.com/vi/abcdefghijk/mqdefault.jpg?x=1", "https://i.ytimg.com/vi/abcdefghijk/maxresdefault.jpg"],
@@ -146,4 +146,27 @@ test("webp copies", () => {
     const photo = "https://pbs.twimg.com/media/Ab1?format=";
     assert.deepEqual(Finder.larger(photo + "webp&name=small", x), ["jpg&name=orig", "png&name=orig", "webp&name=large"].map(a => photo + a));
     assert.deepEqual(Finder.larger(photo + "jpg&name=small", x), ["jpg&name=orig", "jpg&name=large"].map(a => photo + a));
+});
+
+test("GIFs", () => {
+    const first = (found, page = "https://site.example/") => Finder.candidates(found, page)[0];
+    for (const [small, large] of [
+        ["https://media3.giphy.com/media/v1.Y2lk_x-9/AbC123/200w.webp?cid=1", "https://media3.giphy.com/media/v1.Y2lk_x-9/AbC123/giphy.gif"],
+        ["https://media.giphy.com/media/AbC123/giphy.webp", "https://media.giphy.com/media/AbC123/giphy.gif"],
+        ["https://media.tenor.com/t4OMYU8KycwAAAAM/cat-meme.gif", "https://media.tenor.com/t4OMYU8KycwAAAAC/cat-meme.gif"],
+        ["https://media1.tenor.com/m/t4OMYU8KycwAAAA1/cat.webp", "https://media1.tenor.com/m/t4OMYU8KycwAAAAC/cat.gif"],
+        ["https://i.imgur.com/AbCdEfG.webp?tb", "https://i.imgur.com/AbCdEfG.gif"],
+        ["https://i.imgur.com/AbCdEfG.gifv", "https://i.imgur.com/AbCdEfG.gif"],
+    ]) assert.deepEqual(first({ src: small }), { url: large, video: false });
+    assert.deepEqual(first({ src: "https://pbs.twimg.com/tweet_video_thumb/Ab_C-1.jpg" }), { url: "https://video.twimg.com/tweet_video/Ab_C-1.mp4", video: true });
+
+    // shown by the page as a video: the GIF itself if there is one, else the video, else its still picture
+    assert.deepEqual(first({ clip: "https://preview.redd.it/abc1.gif?format=mp4&s=1" }), { url: "https://i.redd.it/abc1.gif", video: false });
+    assert.deepEqual(Finder.candidates({ clip: "/a.mp4", src: "/a.png" }, "https://site.example/"),
+        [{ url: "https://site.example/a.mp4", video: true }, { url: "https://site.example/a.png", video: false }]);
+    assert.deepEqual(first({ clip: "blob:https://site.example/1" }), { url: "blob:https://site.example/1", video: true });
+    assert.equal(Finder.candidates({ clip: "http://192.168.1.1/a.mp4" }, "https://site.example/").length, 0);
+
+    assert.ok(Finder.isGif("https://x.example/a.GIF?b=1") && !Finder.isGif("https://x.example/a.png?b=.gif"));
+    assert.ok(Finder.isPlaceholder("https://x.example/a.gif", 1, 1));
 });

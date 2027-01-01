@@ -24,6 +24,9 @@ const Finder = (() => {
         }],
         [/^youtu\.be$/, u => /^\/[\w-]{11}$/.test(u.pathname) && youtube(u.pathname.slice(1))],
         [/^pbs\.twimg\.com$/, u => {
+            // the still picture of a GIF, which is kept as a video
+            const gif = /^\/tweet_video_thumb\/([\w-]+)/.exec(u.pathname);
+            if (gif) return [`https://video.twimg.com/tweet_video/${gif[1]}.mp4`];
             if (u.searchParams.has("name")) {
                 const format = u.searchParams.get("format");
                 // the original is kept only in the format it was uploaded in, which is never webp
@@ -47,9 +50,16 @@ const Finder = (() => {
             const m = /([a-z0-9]+\.(?:jpe?g|png|gif|webp))$/i.exec(u.pathname);
             return m && ["https://i.redd.it/" + m[1]];
         }],
+        [/^(media\d*|i)\.giphy\.com$/, u => replacePath(u, /^(\/media\/(?:v1\.[^/]+\/)?\w+)\/[^/]+$/, "$1/giphy.gif")],
+        // the last five letters of the id say which size and format it is
+        [/^media\d*\.tenor\.com$/, u => replacePath(u, /^((?:\/m)?\/[\w-]{11})AAA[\w-]{2}\/([^/]+)\.\w+$/, "$1AAAAC/$2.gif")],
         [/^i\.imgur\.com$/, u => {
-            const m = /^\/(\w{7})(?:[sbtmlh]|_d)(\.\w+)$/.exec(u.pathname);
-            return m && [u.origin + "/" + m[1] + m[2]];
+            const m = /^\/(\w{7})(?:[sbtmlh]|_d)?(\.\w+)$/.exec(u.pathname);
+            if (!m) return null;
+            // webp is always a copy, often without movement, and "?tb" marks those of GIFs;
+            // the original comes whatever ending is asked for
+            const ending = { ".webp": u.searchParams.has("tb") ? ".gif" : ".jpg", ".gifv": ".gif", ".mp4": ".gif" }[m[2]] || m[2];
+            return [u.origin + "/" + m[1] + ending];
         }],
         [/^((www|m)\.)?imgur\.com$/, u => {
             const m = /^\/(\w{7})$/.exec(u.pathname);
@@ -218,11 +228,12 @@ const Finder = (() => {
         return !host.includes(".") || /^[\d.]+$/.test(host) || /\.(local|localhost|internal|lan|home|arpa)$/.test(host);
     }
 
-    // found: { original, link, hints, src, srcsets, background }, all optional. Returns [{ url, video }], best first.
+    // found: { original, link, clip, hints, src, srcsets, background }, all optional. Returns [{ url, video }], best first.
     function candidates(found, pageUrl) {
         const list = [];
-        const add = (address, video = false) => {
+        const add = (address, video) => {
             const u = address && parse(address, pageUrl);
+            video ??= Boolean(u) && VIDEO.test(u.pathname);
             if (!u || list.some(c => c.url === u.href)) return;
             if (isLocal(u.hostname) && u.hostname !== new URL(pageUrl).hostname) return;
             list.push({ url: u.href, video });
@@ -230,6 +241,12 @@ const Finder = (() => {
 
         add(found.original);
         const link = found.link && parse(found.link, pageUrl);
+        if (found.clip) { // a GIF that the page shows as a video
+            if (link && VIDEO.test(link.pathname)) add(link.href, true);
+            larger(found.clip, pageUrl).forEach(a => add(a));
+            if (/^blob:https?:/.test(found.clip)) list.push({ url: found.clip, video: true });
+            else add(found.clip, true);
+        }
         if (link) {
             larger(link.href).forEach(a => add(a));
             // Wikipedia-style "/wiki/File:x.jpg" is a page about the picture, not the picture
@@ -249,10 +266,14 @@ const Finder = (() => {
         return list;
     }
 
-    // YouTube answers with this small grey picture when the size asked for does not exist.
-    function isPlaceholder(url, width, height) {
-        return width === 120 && height === 90 && url.startsWith("https://i.ytimg.com/");
+    function isGif(url) {
+        return /\.gif$/i.test(new URL(url).pathname);
     }
 
-    return { GOOGLE, googleOriginal, candidates, larger, guesses, hint, widest, isPlaceholder };
+    // Some sites answer with a single dot, and YouTube with a small grey picture, when the size asked for does not exist.
+    function isPlaceholder(url, width, height) {
+        return width < 3 || height < 3 || width === 120 && height === 90 && url.startsWith("https://i.ytimg.com/");
+    }
+
+    return { GOOGLE, googleOriginal, candidates, larger, guesses, hint, widest, isGif, isPlaceholder };
 })();

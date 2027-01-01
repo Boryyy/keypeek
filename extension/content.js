@@ -11,14 +11,16 @@
     let siteOff = true; // until the settings are loaded
     let x = -1, y = -1;
     let state = "idle"; // "idle", "holding", or "cancelled" (until the key is released)
-    let timer = 0;
+    let timer = 0; // not 0 while waiting for the key to be held long enough
+    let over = null; // element under the pointer
     let target = null; // element being previewed
     let run = 0; // number of the current preview, so that late loads are dropped
+    let loading = false; // a larger version is on its way, and nothing but the key or a click stops it
     let preview = null, ring = null; // see layer()
     let shownUrl = null; // address of the picture on screen
     let current = null; // that picture: { media, width, height, most }, with its size before zooming
     let zoom = 1;
-    let pinned = false; // after zooming or changing photo, it stays until the key is released
+    let pinned = false; // it catches the mouse: after zooming, changing photo or leaving the small picture
     let album = [], at = 0; // photos of the same post or gallery, and which one is open
     let opening = null; // address to open when the right button is released
 
@@ -92,17 +94,28 @@
     });
     listen("mousemove", event => {
         [x, y] = [event.clientX, event.clientY];
+        const before = over;
+        over = event.composedPath()[0];
         // The key may be pressed or released while another frame has the keyboard.
         if (!event[FLAGS[settings.key]]) {
             if (state !== "idle") stop("idle");
         } else if (state === "idle" && !event.buttons && onlyOurKey(event)) {
             start();
-        } else if (pinned) {
+        } else if (state !== "holding" || loading && !current) {
+            return; // once it is loading, it opens wherever the pointer goes
+        } else if (current) {
+            leave();
             place();
-        } else if (state === "holding" && !(target && inside(target))) {
+        } else if (!(target && inside(target)) && !(timer && over === before)) {
             hide();
             start();
         }
+    });
+    // Also when the pointer jumps onto an embedded frame, which then gets the mouse instead of this page.
+    listen("mouseover", event => {
+        if (!current || pinned) return;
+        [x, y] = [event.clientX, event.clientY];
+        leave();
     });
     // A right click while a picture is shown opens it in a new tab instead of the usual menu.
     listen("mousedown", event => {
@@ -125,13 +138,20 @@
         stop("cancelled");
         chrome.runtime.sendMessage({ open: url }).catch(() => {});
     }, false);
-    listen("wheel", () => state === "holding" && !shownUrl && stop("cancelled"));
+    listen("wheel", () => state === "holding" && !loading && !current && stop("cancelled"));
     listen("blur", event => event.target === window && stop("idle"));
     document.addEventListener("mouseleave", () => {
-        if (pinned && isTop) return; // looking around a zoomed picture, up to the edge of the window
+        // It stays, as long as this page will hear that the key is released.
+        if ((loading || current) && document.hasFocus()) return;
         [x, y] = [-1, -1];
         stop("idle");
     });
+
+    // The picture stays when the pointer leaves the small one, and then nothing below it reacts.
+    // Before that a click still reaches the page, so that Ctrl + click on a link keeps working.
+    function leave() {
+        if (!pinned && !(target && inside(target))) pin();
+    }
 
     function inside(element) {
         const r = element.getBoundingClientRect();
@@ -148,8 +168,8 @@
     // elements at the pointer. Look for one in the closest parents, up to half the window in size.
     function untouchable(top) {
         for (const part of around(top)) {
-            for (const image of part.getElementsByTagName("img")) {
-                if (!inside(image) || !visible(image)) continue;
+            for (const image of part.querySelectorAll("img, video")) {
+                if (!isPicture(image) || !inside(image) || !visible(image)) continue;
                 if (image.closest("[inert]") || getComputedStyle(image).pointerEvents === "none") return image;
             }
         }
@@ -171,6 +191,14 @@
         return element.checkVisibility({ visibilityProperty: true, opacityProperty: true });
     }
 
+    // Many sites show a GIF as a short video without sound that plays over and over.
+    function isPicture(element) {
+        if (element.localName !== "video") return element.localName === "img";
+        const { width, height } = element.getBoundingClientRect();
+        return element.muted && !element.controls && !(element.duration > 60) && width * height <= innerWidth * innerHeight / 2 &&
+            (element.loop || element.autoplay && !element.currentSrc.startsWith("blob:"));
+    }
+
     function find() {
         if (x < 0) return null;
         const stack = [...new Set(elementsAt(document))].filter(e => e !== document.body && e !== document.documentElement);
@@ -184,7 +212,7 @@
 
         const original = googleOriginal(top);
         const link = near.map(e => e.closest("a[href]")).find(Boolean);
-        const images = near.filter(e => e.localName === "img");
+        const images = near.filter(isPicture);
         const image = images.find(visible) || untouchable(top) || images[0];
         if (image) return { ...describe(image, link), original };
         for (const element of near.slice(0, 4)) {
@@ -205,7 +233,8 @@
             link: link?.href,
             hints: [image, image.parentElement, link].filter(Boolean)
                 .flatMap(e => Array.from(e.attributes)).filter(a => Finder.hint(a.name, a.value)).map(a => a.value).slice(0, 4),
-            src: image.currentSrc || image.src,
+            clip: image.localName === "video" ? image.currentSrc : "",
+            src: image.localName === "video" ? image.poster : image.currentSrc || image.src,
             srcsets: [image.srcset, ...Array.from(sources, s => s.srcset)],
         };
     }
@@ -272,11 +301,15 @@
     }
 
     async function peek() {
+        timer = 0;
         const found = find();
         if (!found) return;
         album = [found];
         at = 0;
-        await open(found);
+        if (await open(found) === false && target && !inside(target)) {
+            target = null; // nothing larger, and the pointer has moved on: try what is there now
+            start();
+        }
     }
 
     // Shows the next (1) or previous (-1) photo of the album.
@@ -297,7 +330,11 @@
         const mine = ++run;
         if (!list.length) return false;
 
-        if (!stepping) target = found.element;
+        if (!stepping) {
+            target = found.element;
+            loading = true;
+            window.addEventListener("wheel", onWheel, { capture: true, passive: false });
+        }
         const line = stepping ? null : drawRing(found.shown || target.getBoundingClientRect());
         const attempts = [];
         let best = list.length; // position in the list of the picture on screen
@@ -313,7 +350,10 @@
             await Promise.race([attempts[i], new Promise(resolve => setTimeout(resolve, PATIENCE))]);
         }
         await Promise.all(attempts);
-        if (mine !== run || best < list.length) return true;
+        if (mine !== run) return true;
+        loading = false;
+        if (best < list.length) return true;
+        if (!current) window.removeEventListener("wheel", onWheel, { capture: true });
         if (line) endRing(line);
         return false;
     }
@@ -372,13 +412,19 @@
     function load({ url, video }, dropped) {
         return new Promise(resolve => {
             const media = document.createElement(video ? "video" : "img");
+            let done = false;
             const finish = ok => {
+                if (done) return;
+                done = true;
                 clearInterval(watch);
                 if (!ok) release(media);
                 resolve(ok ? media : null);
             };
             const began = Date.now();
-            const watch = setInterval(() => (dropped() || Date.now() - began > LOAD_TIMEOUT) && finish(false), 100);
+            const watch = setInterval(() => {
+                if (dropped() || Date.now() - began > LOAD_TIMEOUT) finish(false);
+                else if (media.naturalWidth && Finder.isGif(url)) finish(true); // it can play while it loads
+            }, 100);
             media.addEventListener(video ? "loadeddata" : "load", () => finish(!dropped()));
             media.addEventListener("error", () => finish(false));
             if (video) {
@@ -397,7 +443,9 @@
         const height = video ? media.videoHeight : media.naturalHeight || 600;
         if (!width || !height || Finder.isPlaceholder(url, width, height)) return false;
         const vector = /\.svg$/i.test(new URL(url).pathname);
-        const fit = Math.min((innerWidth - 24) / width, (innerHeight - 24) / height, vector ? Infinity : 1);
+        // GIFs are small, and pages usually show them at full size already, so they may open at twice that.
+        const animated = Finder.isGif(url) || url === album[at].clip;
+        const fit = Math.min((innerWidth - 24) / width, (innerHeight - 24) / height, vector ? Infinity : animated ? 2 : 1);
         // A tall picture in a wide box is narrower than the box. What counts is the real size: a photo that
         // already fills the window can have a much larger original, to see as a whole or to zoom into.
         if (shown && width * Math.max(fit, 1) < Math.min(shown.width, shown.height * width / height) * 1.1) return false;
@@ -421,7 +469,7 @@
             at = Math.max(0, album.findIndex(photo => photo.element === target));
             document.documentElement.append(host);
             host.showPopover();
-            window.addEventListener("wheel", onWheel, { capture: true, passive: false });
+            leave(); // the pointer may have moved on while it was loading
         }
         shownUrl = url;
         note(pinned || album.length < 2 ? "" : "← →");
@@ -443,11 +491,12 @@
         style.top = `${start(height, innerHeight, y)}px`;
     }
 
-    // Only listening while a picture is open, so that normal scrolling is never slowed down.
+    // Only listening while a picture is loading or open, so that normal scrolling is never slowed down.
     function onWheel(event) {
-        if (!event.isTrusted || !current) return;
+        if (!event.isTrusted) return;
         event.preventDefault(); // Ctrl + wheel would zoom the whole page
         event.stopImmediatePropagation();
+        if (!current) return;
         const lines = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 33 : 1;
         const turn = (event.deltaY || event.deltaX) * lines; // with Shift held it arrives as deltaX
         zoom = Math.min(Math.max(zoom * Math.exp(-turn / 500), 1), current.most);
@@ -494,9 +543,9 @@
         target = null;
         shownUrl = null;
         ring?.host.remove();
-        pinned = false;
+        pinned = loading = false;
+        window.removeEventListener("wheel", onWheel, { capture: true });
         if (current) {
-            window.removeEventListener("wheel", onWheel, { capture: true });
             release(current.media);
             current = null;
             preview.box.replaceChildren();
