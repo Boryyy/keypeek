@@ -22,7 +22,9 @@
     let zoom = 1;
     let pinned = false; // it catches the mouse: after zooming, changing photo or leaving the small picture
     let album = [], at = 0; // photos of the same post or gallery, and which one is open
-    let opening = null; // address to open when the right button is released
+    let rightClick = false; // the last press of the right button was meant for KeyPeek, not for the page
+    let opening = null; // address to open when that button is released
+    let wanted = false; // right-clicked while it was loading: opens in a tab once it is there
 
     const isTop = window === window.top;
     const origins = location.ancestorOrigins;
@@ -117,28 +119,56 @@
         [x, y] = [event.clientX, event.clientY];
         leave();
     });
-    // A right click while a picture is shown opens it in a new tab instead of the usual menu.
+    // A right click while a picture is loading or open opens it in a new tab. The page hears nothing
+    // of that click, because many sites have a menu of their own.
+    listen("pointerdown", event => {
+        rightClick = isOurs(event);
+        if (rightClick) event.stopImmediatePropagation();
+    });
     listen("mousedown", event => {
-        opening = null;
-        // (a copy of a playing video has no address to open, and
-        // runtime.id is gone in tabs opened before KeyPeek was updated)
-        if (event.button === 2 && shownUrl && !current.media.srcObject && chrome.runtime?.id) {
-            opening = shownUrl;
+        rightClick = isOurs(event);
+        opening = rightClick ? address() : null;
+        if (rightClick) {
             event.preventDefault();
             event.stopImmediatePropagation();
         } else if (state === "holding") {
             stop("cancelled");
         }
     }, false);
+    for (const type of ["pointerup", "mouseup", "auxclick"]) {
+        listen(type, event => {
+            if (rightClick && event.button === 2) event.stopImmediatePropagation();
+        });
+    }
     listen("contextmenu", event => {
-        const url = opening;
-        if (!url) return;
-        opening = null;
+        if (!rightClick || event.button !== 2) return; // (the menu key has no button)
         event.preventDefault();
         event.stopImmediatePropagation();
-        stop("cancelled");
-        chrome.runtime.sendMessage({ open: url }).catch(() => {});
+        openTab();
     }, false);
+
+    // (runtime.id is gone in tabs opened before KeyPeek was updated)
+    function isOurs(event) {
+        return event.button === 2 && Boolean(loading || current) && Boolean(chrome.runtime?.id);
+    }
+
+    // Of the picture on screen. A copy of a playing video has none.
+    function address() {
+        return current && !current.media.srcObject ? shownUrl : null;
+    }
+
+    function openTab() {
+        const url = opening || address();
+        opening = null;
+        wanted = !url && loading && !current; // then as soon as it is there
+        if (url) {
+            stop("cancelled");
+            chrome.runtime.sendMessage({ open: url }).catch(() => {});
+        } else if (current) {
+            note("this video cannot be opened in a tab");
+        }
+    }
+
     listen("wheel", () => state === "holding" && !loading && !current && stop("cancelled"));
     listen("blur", event => event.target === window && stop("idle"));
     document.addEventListener("mouseleave", () => {
@@ -356,7 +386,7 @@
         }
         await Promise.all(attempts);
         if (mine !== run) return true;
-        loading = false;
+        loading = wanted = false;
         if (best < list.length) return true;
         if (!current) window.removeEventListener("wheel", onWheel, { capture: true });
         if (line) endRing(line);
@@ -486,6 +516,7 @@
         shownUrl = url;
         note(pinned || album.length < 2 ? "" : "← →");
         if (video) media.play().catch(() => {});
+        if (wanted) openTab();
         return true;
     }
 
@@ -555,7 +586,7 @@
         target = null;
         shownUrl = null;
         ring?.host.remove();
-        pinned = loading = false;
+        pinned = loading = wanted = false;
         window.removeEventListener("wheel", onWheel, { capture: true });
         if (current) {
             release(current.media);
